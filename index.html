@@ -171,6 +171,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 .mrow .who span{font-size:12.5px;color:var(--sub)}
 .mrow .amt{font-weight:700;font-size:15px;flex-shrink:0;white-space:nowrap}
 .mrow .amt.none{color:var(--ph-t);font-weight:400}
+button.mrow{width:100%;background:none;border-width:0 0 1px;font:inherit;text-align:left;cursor:pointer}
+button.mrow:disabled{cursor:default;opacity:.5}
+.mrow .go{color:var(--sub);font-size:18px;margin-left:-4px}
+.stats .wide{flex:1.6}
 </style>
 </head>
 <body>
@@ -327,7 +331,7 @@ async function route(){
 window.addEventListener('hashchange', route);
 
 /* ---------- list ---------- */
-const listState = { q: '', sort: 'recent', tab: 'people', month: '' };
+const listState = { q: '', sort: 'recent', tab: 'people', month: '', year: '' };
 async function renderList(){
   const [people, meetings, photos] = await Promise.all([getAll('people'), getAll('meetings'), getAll('photos')]);
   const last = {}, cnt = {}, firstPhoto = {};
@@ -339,7 +343,7 @@ async function renderList(){
     <a class="ib gear" href="#/settings" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
     <a class="ib primary" href="#/new">＋ 新增</a></header>
   <div class="wrap">
-    <div class="seg home" id="hseg"><button data-t="people">對象</button><button data-t="fav">收藏</button><button data-t="cost">花費</button></div>
+    <div class="seg home" id="hseg"><button data-t="people">對象</button><button data-t="fav">收藏</button><button data-t="cost">花費</button><button data-t="year">年度</button></div>
     <div id="home"></div>
   </div>`;
   const home = $('#home');
@@ -439,10 +443,47 @@ async function renderList(){
     $('#mNext').onclick = () => { listState.month = months[idx - 1]; drawCost(); };
   };
 
+  // 年度分頁：選擇年份（預設今年），顯示全年統計與每月小計，點月份看該月明細
+  const drawYear = () => {
+    const ms = meetings.filter(m => m.date);
+    const thisYear = today().slice(0, 4), thisMonth = +today().slice(5, 7);
+    const years = [...new Set([thisYear, ...ms.map(m => m.date.slice(0, 4))])].sort().reverse();
+    if(!years.includes(listState.year)) listState.year = thisYear;
+    const y = listState.year, idx = years.indexOf(y);
+    const arr = ms.filter(m => m.date.slice(0, 4) === y);
+    const cost = a => a.reduce((t, m) => t + (+m.cost || 0), 0);
+    const tmin = arr.reduce((t, m) => t + (+mins(m) || 0), 0);
+    // 今年只列到本月（若有更後面的紀錄則列到該月），其他年份列滿 12 個月
+    const lastMonth = y === thisYear ? Math.max(thisMonth, ...arr.map(m => +m.date.slice(5, 7))) : 12;
+    const rows = Array.from({ length: lastMonth }, (_, i) => {
+      const k = `${y}-${pad2(lastMonth - i)}`;
+      return { k, mo: lastMonth - i, list: arr.filter(m => m.date.slice(0, 7) === k) };
+    });
+    home.innerHTML = `
+    <div class="mpick">
+      <button type="button" class="ib" id="yPrev" ${idx >= years.length - 1 ? 'disabled' : ''} aria-label="上一年">‹</button>
+      <select id="ySel" aria-label="年份">${years.map(x => `<option value="${x}" ${x === y ? 'selected' : ''}>${+x} 年</option>`).join('')}</select>
+      <button type="button" class="ib" id="yNext" ${idx <= 0 ? 'disabled' : ''} aria-label="下一年">›</button>
+    </div>
+    <div class="stats">
+      <div class="wide"><b>${money(cost(arr))}</b><span>全年花費</span></div>
+      <div><b>${arr.length}</b><span>見面次數</span></div>
+      <div><b>${tmin ? tmin + '<small>分</small>' : '—'}</b><span>鐘點合計</span></div>
+    </div>
+    <div class="panel" style="padding:2px 14px">${rows.map(({ k, mo, list }) => `<button type="button" class="mrow" data-m="${k}" ${list.length ? '' : 'disabled'}>
+        <div class="dt"><b>${mo}月</b></div>
+        <div class="who"><span>${list.length ? list.length + ' 次' : '沒有紀錄'}</span></div>
+        <div class="amt ${cost(list) ? '' : 'none'}">${cost(list) ? money(cost(list)) : '—'}</div>${list.length ? '<span class="go">›</span>' : ''}</button>`).join('')}</div>`;
+    $('#ySel').onchange = e => { listState.year = e.target.value; drawYear(); };
+    $('#yPrev').onclick = () => { listState.year = years[idx + 1]; drawYear(); };
+    $('#yNext').onclick = () => { listState.year = years[idx - 1]; drawYear(); };
+    $$('.mrow', home).forEach(b => b.onclick = () => { listState.month = b.dataset.m; showHome('cost'); window.scrollTo(0, 0); });
+  };
+
   const showHome = t => {
     listState.tab = t;
     $$('#hseg button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-    t === 'cost' ? drawCost() : drawPeople();
+    t === 'cost' ? drawCost() : t === 'year' ? drawYear() : drawPeople();
   };
   $$('#hseg button').forEach(b => b.onclick = () => showHome(b.dataset.t));
   showHome(listState.tab);
@@ -824,7 +865,7 @@ async function renderSettings(){
       <li>選「<b>加入主畫面</b>」→ 新增</li><li>之後從主畫面圖示開啟即可全螢幕、離線使用</li></ol></div>`}
     <div class="sec-t">危險區</div>
     <button class="btn danger" id="wipe">清除全部資料</button>
-    <div class="hint" style="text-align:center;margin-top:24px">Record v22</div>
+    <div class="hint" style="text-align:center;margin-top:24px">Record v23</div>
   </div>`;
   $$('#themePick button').forEach(b => b.onclick = () => {
     setTheme(b.dataset.v);
