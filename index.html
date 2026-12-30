@@ -175,6 +175,11 @@ button.mrow{width:100%;background:none;border-width:0 0 1px;font:inherit;text-al
 button.mrow:disabled{cursor:default;opacity:.5}
 .mrow .go{color:var(--sub);font-size:18px;margin-left:-4px}
 .stats .wide{flex:1.6}
+.help{padding:4px 14px}
+.help div{padding:12px 0;border-bottom:1px solid var(--line)}
+.help div:last-child{border:0}
+.help b{display:block;font-size:15px;margin-bottom:3px}
+.help span{display:block;font-size:14px;line-height:1.6;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -324,6 +329,7 @@ async function route(){
   if(!parts.length) return renderList();
   if(parts[0] === 'new') return renderForm(null);
   if(parts[0] === 'settings') return renderSettings();
+  if(parts[0] === 'help') return renderHelp();
   if(parts[0] === 'p' && parts[2] === 'edit') return renderForm(parts[1]);
   if(parts[0] === 'p') return renderDetail(parts[1]);
   location.hash = '#/';
@@ -340,6 +346,7 @@ async function renderList(){
 
   app.innerHTML = `
   <header class="top"><h1><svg class="logo" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.3 4.5 6.8 4.5c2 0 3.6 1.1 4.4 2.5.8-1.4 2.4-2.5 4.4-2.5 3.5 0 5.4 3.5 4.1 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" /></svg>Record</h1>
+    <a class="ib" href="#/help" aria-label="使用說明" style="font-size:18px;font-weight:700">?</a>
     <a class="ib gear" href="#/settings" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
     <a class="ib primary" href="#/new">＋ 新增</a></header>
   <div class="wrap">
@@ -834,6 +841,42 @@ function closeViewer(){
   if(dirty) refresh();
 }
 
+/* ---------- help ---------- */
+const HELP = [
+  ['首頁', [
+    ['新增對象', '點右上角「＋ 新增」。只有暱稱必填，其他欄位可以留空，之後再補。'],
+    ['收藏', '點卡片左上角的星星，變成實心就是已收藏。收藏的對象會列在「收藏」分頁。'],
+    ['搜尋與排序', '可以搜尋暱稱、地點、國籍和標籤，也可以依最近見面、評分、新增時間或暱稱排序。'],
+  ]],
+  ['對象頁', [
+    ['資料', '查看基本資料。點右上角「編輯」可以修改，或刪除這位對象。'],
+    ['評價', '打星星、選再約意願、加標籤，也可以寫優缺點和心得。'],
+    ['見面', '點「＋ 新增見面紀錄」，記下日期、時間、鐘點、次數和花費。點已有的紀錄可以修改或刪除。'],
+    ['照片', '一次可以上傳多張。點開照片後，可以放大、設為封面或刪除。'],
+  ]],
+  ['花費統計', [
+    ['花費', '選擇月份，查看當月的花費、次數和每一筆明細。'],
+    ['年度', '選擇年份，查看全年花費和每月小計。點月份可以看當月明細。'],
+  ]],
+  ['備份與換手機', [
+    ['匯出備份', '點首頁的齒輪，再點「匯出備份」，把檔案存到「檔案」App 或 iCloud。建議定期備份。'],
+    ['換手機', '先在舊手機匯出備份。新手機安裝好後，到設定頁點「匯入備份」，選擇備份檔。'],
+  ]],
+  ['請注意', [
+    ['資料只存在這支手機', '紀錄和照片不會上傳。刪除 App 或清除 Safari 資料，紀錄可能會全部消失。'],
+    ['從主畫面的圖示開啟', '在 Safari 裡記的資料，不會同步到主畫面的 App。'],
+    ['備份檔要收好', '備份檔包含全部紀錄和照片，拿到檔案的人都能看到內容。'],
+  ]],
+];
+function renderHelp(){
+  app.innerHTML = `
+  <header class="top"><a class="ib big" href="#/">‹</a><h1>使用說明</h1></header>
+  <div class="wrap">${HELP.map(([title, items]) => `
+    <div class="sec-t">${title}</div>
+    <div class="panel help">${items.map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join('')}</div>`).join('')}
+  </div>`;
+}
+
 /* ---------- settings / backup ---------- */
 const toDataURL = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
 const fromDataURL = async u => (await fetch(u)).blob();
@@ -865,7 +908,7 @@ async function renderSettings(){
       <li>選「<b>加入主畫面</b>」→ 新增</li><li>之後從主畫面圖示開啟即可全螢幕、離線使用</li></ol></div>`}
     <div class="sec-t">危險區</div>
     <button class="btn danger" id="wipe">清除全部資料</button>
-    <div class="hint" style="text-align:center;margin-top:24px">Record v24</div>
+    <div class="hint" style="text-align:center;margin-top:24px">Record v25</div>
   </div>`;
   $$('#themePick button').forEach(b => b.onclick = () => {
     setTheme(b.dataset.v);
